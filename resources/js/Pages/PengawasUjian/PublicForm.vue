@@ -71,8 +71,19 @@
               <span class="text-[11px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">
                 1. Pilih Jenis Ujian &amp; Mata Kuliah
               </span>
-              <!-- UTS / UAS Toggle -->
-              <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+              <!-- Locked UTS / UAS Badge (when opened via QR / parameterized link) -->
+              <span
+                v-if="isLockedJenis"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-[#061844] text-amber-300 border border-amber-400/30 shadow-xs"
+                title="Jenis ujian dikunci otomatis sesuai QR Code / tautan"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                <span>UJIAN {{ jenisUjian }}</span>
+              </span>
+              <!-- UTS / UAS Toggle (only when opened without jenis_ujian param) -->
+              <div v-else class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   @click="switchJenis('UTS')"
@@ -448,6 +459,7 @@ const props = defineProps({
   prodis: { type: Array, default: () => [] },
   dosens: { type: Array, default: () => [] },
   jenisUjian: { type: String, default: 'UTS' },
+  isLockedJenis: { type: Boolean, default: false },
   initialJadwalId: { type: [Number, String, null], default: null },
   activePeriode: { type: String, default: '' },
 });

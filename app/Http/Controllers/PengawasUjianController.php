@@ -79,6 +79,7 @@ class PengawasUjianController extends Controller
             'prodis' => $prodis,
             'dosens' => $dosens,
             'jenisUjian' => $jenisUjian,
+            'isLockedJenis' => $request->filled('jenis_ujian'),
             'initialJadwalId' => $request->filled('jadwal_id') ? (int) $request->input('jadwal_id') : null,
             'activePeriode' => $periode?->nama ?? '2026/2027 Ganjil',
         ]);
