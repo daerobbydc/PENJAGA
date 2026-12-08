@@ -474,48 +474,6 @@
           </div>
         </div>
       </nav>
-
-      <!-- Sidebar Footer (System Status & Desktop Collapse Toggle) -->
-      <div class="p-3 border-t border-white/10 bg-[#04102e]/70 text-xs shrink-0">
-        <div v-if="!isCollapsed" class="mb-2.5 px-1 space-y-1">
-          <div class="flex items-center justify-between text-[11px] text-slate-400 font-medium">
-            <span>Versi Sistem</span>
-            <span class="font-mono text-slate-200">v2.7 SIAKAD</span>
-          </div>
-          <div class="flex items-center justify-between text-[11px] text-slate-400 font-medium">
-            <span>Status DB</span>
-            <span class="text-emerald-300 font-semibold flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Terhubung
-            </span>
-          </div>
-        </div>
-
-        <!-- Desktop Collapse Toggle Button (Hidden on Mobile) -->
-        <button
-          type="button"
-          @click="toggleSidebar"
-          :class="[
-            'hidden lg:flex items-center rounded-xl p-2 text-slate-300 hover:text-white hover:bg-white/10 transition-all w-full cursor-pointer',
-            isCollapsed ? 'justify-center' : 'justify-between px-3'
-          ]"
-          :title="isCollapsed ? 'Perluas Menu Sidebar' : 'Ciutkan Menu Sidebar (Mode Ringkas)'"
-        >
-          <div v-if="!isCollapsed" class="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-            </svg>
-            <span>Ciutkan Menu</span>
-          </div>
-          <div v-else>
-            <svg class="w-5 h-5 text-amber-400 transition-transform hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-            </svg>
-          </div>
-          <span v-if="!isCollapsed" class="text-[10px] font-mono text-amber-300 bg-white/10 px-1.5 py-0.5 rounded-xl">
-            Mini
-          </span>
-        </button>
-      </div>
     </aside>
 
     <!-- Main Viewport -->
