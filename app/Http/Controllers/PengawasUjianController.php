@@ -67,6 +67,8 @@ class PengawasUjianController extends Controller
                 'ruangan' => $j->ruangan?->nama ?: ($j->raw_ruang ?: '-'),
                 'dosen_pengampu_id' => $j->dosen_id,
                 'dosen_pengampu' => $j->dosen?->nama ?: ($j->raw_dosen ?: '-'),
+                'is_joint_class' => (bool) $j->is_joint_class,
+                'joint_class_info' => $j->joint_class_info ?? [],
                 'is_recorded' => $rec !== null,
                 'recorded_p1' => $rec ? ($rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama) : null,
             ];
@@ -207,6 +209,8 @@ class PengawasUjianController extends Controller
                 'ruangan' => $j->ruangan?->nama ?: ($j->raw_ruang ?: '-'),
                 'dosen_pengampu_id' => $j->dosen_id,
                 'dosen_pengampu' => $dosenPengampu,
+                'is_joint_class' => (bool) $j->is_joint_class,
+                'joint_class_info' => $j->joint_class_info ?? [],
                 'is_recorded' => $rec !== null,
                 'record' => $rec ? [
                     'id' => $rec->id,
@@ -222,8 +226,9 @@ class PengawasUjianController extends Controller
             ];
         })->values();
 
-        // Build Recap grouped by invigilator
+        // Build Recap grouped by invigilator (deduplicate joint classes at same day/time/room)
         $rekapMap = [];
+        $countedJointSlots = [];
         $addToRekap = function (
             ?int $dosenId,
             ?string $nama,
@@ -232,7 +237,7 @@ class PengawasUjianController extends Controller
             array $sessionData,
             ?string $tanggalUjian,
             ?string $catatan
-        ) use (&$rekapMap) {
+        ) use (&$rekapMap, &$countedJointSlots) {
             $cleanName = trim((string) $nama);
             if ($cleanName === '') {
                 return;
@@ -253,6 +258,23 @@ class PengawasUjianController extends Controller
                 ];
             }
 
+            // If this is a joint class at the exact same day + time + room for this invigilator,
+            // merge the class label into the existing item instead of double-counting honor!
+            if (! empty($sessionData['is_joint_class'])) {
+                $slotKey = $key.'|'.$sessionData['hari'].'|'.$sessionData['jam_mulai'].'|'.mb_strtolower($sessionData['ruangan']).'|'.$posisi;
+                if (isset($countedJointSlots[$slotKey])) {
+                    $existingIdx = $countedJointSlots[$slotKey];
+                    $existingKelas = $rekapMap[$key]['items'][$existingIdx]['nama_kelas'];
+                    $extraKelas = $sessionData['prodi_kode'].' · '.$sessionData['nama_kelas'];
+                    if (! str_contains($existingKelas, $sessionData['nama_kelas'])) {
+                        $rekapMap[$key]['items'][$existingIdx]['nama_kelas'] = $existingKelas.' + '.$extraKelas;
+                    }
+
+                    return;
+                }
+                $countedJointSlots[$slotKey] = count($rekapMap[$key]['items']);
+            }
+
             $rekapMap[$key]['total_hadir']++;
             if ($status === 'pengganti') {
                 $rekapMap[$key]['sesi_pengganti']++;
@@ -263,7 +285,7 @@ class PengawasUjianController extends Controller
             $rekapMap[$key]['items'][] = [
                 'jadwal_id' => $sessionData['jadwal_id'],
                 'mata_kuliah' => $sessionData['mata_kuliah'],
-                'nama_kelas' => $sessionData['nama_kelas'],
+                'nama_kelas' => $sessionData['prodi_kode'].' · '.$sessionData['nama_kelas'],
                 'prodi_kode' => $sessionData['prodi_kode'],
                 'hari_nama' => $sessionData['hari_nama'],
                 'tanggal_ujian' => $tanggalUjian,
@@ -272,6 +294,7 @@ class PengawasUjianController extends Controller
                 'ruangan' => $sessionData['ruangan'],
                 'posisi' => $posisi,
                 'status' => $status,
+                'is_joint_class' => ! empty($sessionData['is_joint_class']),
                 'menggantikan' => $status === 'pengganti' ? $sessionData['dosen_pengampu'] : null,
                 'catatan' => $catatan,
             ];
@@ -421,12 +444,24 @@ class PengawasUjianController extends Controller
         $records = $query->get();
 
         $rekap = [];
-        $pushRow = function (?int $dosenId, ?string $nama, string $status) use (&$rekap) {
+        $countedJointSlots = [];
+        $pushRow = function (?int $dosenId, ?string $nama, string $status, string $posisi, $jadwal) use (&$rekap, &$countedJointSlots) {
             $clean = trim((string) $nama);
             if ($clean === '') {
                 return;
             }
             $key = $dosenId ? 'd_'.$dosenId : 'e_'.mb_strtolower($clean);
+
+            if ($jadwal && $jadwal->is_joint_class) {
+                $ruang = mb_strtolower($jadwal->ruangan?->nama ?: ($jadwal->raw_ruang ?: '-'));
+                $jamMulai = $jadwal->jam_mulai ? substr($jadwal->jam_mulai, 0, 5) : '-';
+                $slotKey = $key.'|'.$jadwal->hari.'|'.$jamMulai.'|'.$ruang.'|'.$posisi;
+                if (isset($countedJointSlots[$slotKey])) {
+                    return;
+                }
+                $countedJointSlots[$slotKey] = true;
+            }
+
             if (! isset($rekap[$key])) {
                 $rekap[$key] = [
                     'nama' => $clean,
@@ -445,9 +480,9 @@ class PengawasUjianController extends Controller
         };
 
         foreach ($records as $rec) {
-            $pushRow($rec->pengawas_1_dosen_id, $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama, $rec->pengawas_1_status);
+            $pushRow($rec->pengawas_1_dosen_id, $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama, $rec->pengawas_1_status, 'P1', $rec->jadwal);
             if ($rec->pengawas_2_nama || $rec->pengawas_2_dosen_id) {
-                $pushRow($rec->pengawas_2_dosen_id, $rec->pengawas2Dosen?->nama ?: $rec->pengawas_2_nama, $rec->pengawas_2_status);
+                $pushRow($rec->pengawas_2_dosen_id, $rec->pengawas2Dosen?->nama ?: $rec->pengawas_2_nama, $rec->pengawas_2_status, 'P2', $rec->jadwal);
             }
         }
 

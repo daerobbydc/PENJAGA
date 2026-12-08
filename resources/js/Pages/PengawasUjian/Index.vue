@@ -209,6 +209,13 @@
                         {{ s.prodi_kode }}
                       </span>
                       <span class="font-bold text-slate-900 dark:text-white">{{ s.mata_kuliah }}</span>
+                      <span
+                        v-if="s.is_joint_class"
+                        class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                        :title="(s.joint_class_info || []).join(' | ')"
+                      >
+                        Gabungan
+                      </span>
                     </div>
                     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       Kelas: <strong class="text-slate-700 dark:text-slate-300">{{ s.nama_kelas }}</strong> · Sem. {{ s.semester }}
@@ -405,7 +412,13 @@
                             </span>
                             <div class="min-w-0">
                               <span class="font-bold text-slate-900 dark:text-white">{{ item.mata_kuliah }}</span>
-                              <span class="text-slate-400 ml-1.5">[{{ item.prodi_kode }} · {{ item.nama_kelas }}]</span>
+                              <span class="text-slate-400 ml-1.5">[{{ item.nama_kelas }}]</span>
+                              <span
+                                v-if="item.is_joint_class"
+                                class="ml-1.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300"
+                              >
+                                Gabungan (1 Sesi)
+                              </span>
                               <div v-if="item.menggantikan" class="text-[10px] text-amber-700 dark:text-amber-400 font-semibold mt-0.5">
                                 ↳ Menggantikan: {{ item.menggantikan }}
                                 <span v-if="item.catatan" class="text-slate-400 font-normal">({{ item.catatan }})</span>

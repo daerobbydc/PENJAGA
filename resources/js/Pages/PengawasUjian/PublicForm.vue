@@ -195,6 +195,12 @@
                         {{ s.prodi_kode }} · {{ s.nama_kelas }}
                       </span>
                       <span class="font-bold text-slate-900 dark:text-white truncate">{{ s.mata_kuliah }}</span>
+                      <span
+                        v-if="s.is_joint_class"
+                        class="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300"
+                      >
+                        Gabungan
+                      </span>
                     </div>
                     <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {{ s.hari_nama }} {{ s.jam_mulai }}–{{ s.jam_selesai }} · Ruang {{ s.ruangan }} · {{ s.dosen_pengampu }}
@@ -219,9 +225,17 @@
             <div v-if="selectedSession" class="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-black text-slate-900 dark:text-white">{{ selectedSession.mata_kuliah }}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#061844] text-amber-300">
-                  {{ selectedSession.prodi_kode }} · {{ selectedSession.nama_kelas }}
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span
+                    v-if="selectedSession.is_joint_class"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                  >
+                    Kelas Gabungan
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#061844] text-amber-300">
+                    {{ selectedSession.prodi_kode }} · {{ selectedSession.nama_kelas }}
+                  </span>
+                </div>
               </div>
               <div class="text-[11px] text-slate-600 dark:text-slate-300">
                 Dosen Pengampu: <strong>{{ selectedSession.dosen_pengampu }}</strong>
