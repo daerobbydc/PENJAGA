@@ -338,22 +338,8 @@
               <div>{{ letterData.tempat_surat }}, {{ letterData.tanggal_surat }}</div>
               <div class="mt-0.5">{{ letterData.pejabat_jabatan }}</div>
 
-              <!-- Official Stempel / Cap & Tanda Tangan Graphic Overlay -->
-              <div class="relative h-20 my-1 flex items-center">
-                <!-- Stempel Logo Circle Vector -->
-                <div class="w-18 h-18 rounded-full border-2 border-dashed border-blue-600/70 p-1 flex items-center justify-center opacity-85 rotate-[-8deg]">
-                  <div class="w-full h-full rounded-full border border-blue-700 flex flex-col items-center justify-center text-[6px] font-black text-blue-800 leading-none text-center px-1">
-                    <span class="truncate max-w-full">{{ appSetting.singkatan_pt || 'POLITEKNIK' }}</span>
-                    <span class="text-[5px] text-blue-600 font-bold my-0.5">&bull; RESMI &bull;</span>
-                    <span class="truncate max-w-full">{{ (appSetting.kota || 'CILEGON').toUpperCase() }}</span>
-                  </div>
-                </div>
-
-                <!-- Signature Vector Line Overlay -->
-                <svg class="absolute inset-0 w-44 h-18 text-slate-800" viewBox="0 0 200 80" fill="none">
-                  <path d="M 25,60 C 45,25 55,15 70,30 C 85,45 80,65 95,45 C 110,25 130,20 150,55 M 65,40 L 160,40" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </div>
+              <!-- Ruang kosong untuk tanda tangan & stempel basah -->
+              <div class="h-20 my-1"></div>
 
               <!-- Pejabat Name with Underline -->
               <div class="font-bold underline text-[12px] text-black">
