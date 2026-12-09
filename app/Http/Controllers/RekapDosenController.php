@@ -39,6 +39,7 @@ class RekapDosenController extends Controller
         $dayNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => "Jum'at", 6 => 'Sabtu'];
 
         $dosenMap = [];
+        $countedJointSlots = [];
         foreach ($jadwals as $j) {
             if (! $j->dosen_id) {
                 continue;
@@ -62,6 +63,27 @@ class RekapDosenController extends Controller
             $selesaiMin = $this->toMinutes($j->jam_selesai);
             $durMenit = max(0, $selesaiMin - $mulaiMin);
             $sks = $j->mataKuliah?->sks_total ?? 2;
+            $ruanganNama = $j->ruangan?->nama ?? $j->raw_ruang ?? '-';
+            $prodiKode = $j->prodi?->kode ?? '-';
+
+            if ($j->is_joint_class) {
+                $slotKey = $did.'|'.$j->hari.'|'.substr((string) $j->jam_mulai, 0, 5).'|'.mb_strtolower($ruanganNama);
+                if (isset($countedJointSlots[$slotKey])) {
+                    $existingIdx = $countedJointSlots[$slotKey];
+                    $existingKelas = $dosenMap[$did]['sesi'][$existingIdx]['nama_kelas'];
+                    $existingProdi = $dosenMap[$did]['sesi'][$existingIdx]['prodi_kode'];
+
+                    if ($j->nama_kelas && ! str_contains($existingKelas, $j->nama_kelas)) {
+                        $dosenMap[$did]['sesi'][$existingIdx]['nama_kelas'] = $existingKelas.' + '.$j->nama_kelas;
+                    }
+                    if ($prodiKode !== '-' && ! str_contains($existingProdi, $prodiKode)) {
+                        $dosenMap[$did]['sesi'][$existingIdx]['prodi_kode'] = $existingProdi.' + '.$prodiKode;
+                    }
+
+                    continue;
+                }
+                $countedJointSlots[$slotKey] = count($dosenMap[$did]['sesi']);
+            }
 
             $dosenMap[$did]['total_sesi']++;
             $dosenMap[$did]['total_menit'] += $durMenit;
@@ -81,8 +103,9 @@ class RekapDosenController extends Controller
                 'mk_kode' => $j->mataKuliah?->kode_mk ?? '-',
                 'mk_nama' => $j->mataKuliah?->nama_mk ?? $j->raw_mk ?? '-',
                 'mk_sks' => $j->mataKuliah?->sks_total ?? 2,
-                'ruangan' => $j->ruangan?->nama ?? $j->raw_ruang ?? '-',
-                'prodi_kode' => $j->prodi?->kode ?? '-',
+                'ruangan' => $ruanganNama,
+                'prodi_kode' => $prodiKode,
+                'is_joint_class' => (bool) $j->is_joint_class,
                 'has_conflict' => $j->has_conflict,
             ];
         }

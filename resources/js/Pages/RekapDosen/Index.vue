@@ -177,6 +177,12 @@
                                     <span class="font-bold text-slate-900 dark:text-white truncate">{{ s.mk_nama }}</span>
                                     <span class="font-mono text-[10px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded-xl">{{ s.mk_kode }}</span>
                                     <span class="text-[10px] text-slate-400">{{ s.mk_sks }} SKS</span>
+                                    <span
+                                      v-if="s.is_joint_class"
+                                      class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                                    >
+                                      Gabungan
+                                    </span>
                                   </div>
                                   <div class="text-slate-500 dark:text-slate-400 mt-0.5">
                                     {{ s.nama_kelas }}
@@ -292,7 +298,15 @@
                   {{ shortDay(s.hari) }} {{ s.jam_mulai }}
                 </div>
                 <div class="flex-1 min-w-0">
-                  <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ s.mk_nama }}</div>
+                  <div class="flex items-center gap-1">
+                    <span class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ s.mk_nama }}</span>
+                    <span
+                      v-if="s.is_joint_class"
+                      class="px-1 py-0.2 rounded text-[8px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 shrink-0"
+                    >
+                      Gabung
+                    </span>
+                  </div>
                   <div class="text-slate-400">{{ s.nama_kelas }} · {{ s.ruangan }}</div>
                 </div>
               </div>
