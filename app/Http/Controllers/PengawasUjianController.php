@@ -415,8 +415,16 @@ class PengawasUjianController extends Controller
     /**
      * Delete an invigilator record.
      */
-    public function destroy(PengawasUjian $pengawasUjian): RedirectResponse
+    public function destroy(Request $request, PengawasUjian $pengawasUjian): RedirectResponse
     {
+        $user = $request->user();
+        if ($user && $user->isAdminProdi() && $user->prodi_id) {
+            $pengawasUjian->loadMissing('jadwal');
+            if ($pengawasUjian->jadwal && (int) $pengawasUjian->jadwal->prodi_id !== (int) $user->prodi_id) {
+                abort(403, 'Anda tidak memiliki akses untuk menghapus catatan pengawas prodi lain.');
+            }
+        }
+
         $pengawasUjian->delete();
 
         return back()->with('success', 'Catatan pengawas ujian berhasil dihapus.');

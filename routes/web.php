@@ -22,12 +22,16 @@ use Illuminate\Support\Facades\Route;
 
 // Public Form: Pencatatan Kehadiran Pengawas Ujian (UTS & UAS)
 Route::get('/form-pengawas', [PengawasUjianController::class, 'publicForm'])->name('pengawas-ujian.public');
-Route::post('/form-pengawas', [PengawasUjianController::class, 'publicStore'])->name('pengawas-ujian.public.store');
+Route::post('/form-pengawas', [PengawasUjianController::class, 'publicStore'])
+    ->middleware('throttle:15,1')
+    ->name('pengawas-ujian.public.store');
 
 // Authentication (Guest Only)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
-    Route::post('/login', [AuthController::class, 'store'])->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('login.attempt');
 });
 
 // Logout (Authenticated Only)
