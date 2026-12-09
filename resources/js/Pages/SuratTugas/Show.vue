@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 flex flex-col font-sans print:bg-white print:p-0">
+  <div class="print-sheet-wrapper min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 flex flex-col font-sans print:bg-white print:min-h-0 print:p-0">
     <!-- Top Action Bar (Hidden on Print) -->
     <header class="bg-gradient-to-r from-[#061844] via-[#0a2563] to-[#061844] text-white border-b-2 border-amber-500 sticky top-0 z-30 shadow-md print:hidden">
       <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -74,7 +74,7 @@
           <!-- ======================================================== -->
           <!-- 1. KOP SURAT                                             -->
           <!-- ======================================================== -->
-          <div class="flex items-center gap-4 pb-3 mb-4">
+          <div class="flex items-center gap-4 pb-2 mb-3">
             <!-- Official Round Seal Logo / Custom Uploaded Logo -->
             <div class="w-20 h-20 shrink-0 flex items-center justify-center">
               <img
@@ -136,7 +136,7 @@
           <!-- ======================================================== -->
           <!-- 2. JUDUL & NOMOR SURAT                                   -->
           <!-- ======================================================== -->
-          <div class="text-center mb-5 font-sans">
+          <div class="text-center mb-4 print:mb-3 font-sans">
             <div class="font-bold text-[13px] tracking-wide text-black uppercase">
               SURAT PENUNJUKAN TUGAS MENGAJAR
             </div>
@@ -333,8 +333,8 @@
         <!-- ======================================================== -->
         <!-- 7. TANDA TANGAN & STEMPEL (MATCHING EXACT POSITION)       -->
         <!-- ======================================================== -->
-        <div>
-          <div class="flex justify-end mb-6 font-sans">
+        <div class="break-inside-avoid">
+          <div class="flex justify-end mb-4 print:mb-3 font-sans">
             <div class="w-68 text-left text-[11px] leading-tight">
               <div>{{ letterData.tempat_surat }}, {{ letterData.tanggal_surat }}</div>
               <div class="mt-0.5">{{ letterData.pejabat_jabatan }}</div>
@@ -644,17 +644,26 @@ const triggerPrint = () => {
 };
 </script>
 
-<style scoped>
+<style>
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 15mm 10mm 15mm;
+    margin: 10mm 14mm 10mm 14mm;
   }
+  html,
   body {
-    background: white !important;
-    color: black !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+  .print-sheet-wrapper {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    min-height: 0 !important;
   }
 }
 </style>
