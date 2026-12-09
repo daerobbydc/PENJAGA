@@ -74,16 +74,16 @@
           <!-- ======================================================== -->
           <!-- 1. KOP SURAT                                             -->
           <!-- ======================================================== -->
-          <div class="flex items-start gap-4 pb-4 mb-4">
+          <div class="flex items-center gap-4 pb-3 mb-4">
             <!-- Official Round Seal Logo / Custom Uploaded Logo -->
-            <div class="w-24 h-24 shrink-0 flex items-center justify-center pt-0.5">
+            <div class="w-20 h-20 shrink-0 flex items-center justify-center">
               <img
                 v-if="appSetting.logo_url"
                 :src="appSetting.logo_url"
                 alt="Logo Institusi"
-                class="w-22 h-22 object-contain"
+                class="w-20 h-20 object-contain"
               />
-              <svg v-else class="w-22 h-22" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <svg v-else class="w-20 h-20" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <!-- Outer Golden/Yellow Ring -->
                 <circle cx="50" cy="50" r="48" fill="#facc15" stroke="#ca8a04" stroke-width="2" />
                 <circle cx="50" cy="50" r="41" fill="#1e3a8a" stroke="#ca8a04" stroke-width="1.5" />
@@ -114,19 +114,20 @@
 
             <!-- Kop Text Details -->
             <div class="flex-1 font-sans">
-              <div v-if="appSetting.nama_yayasan" class="text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                {{ appSetting.nama_yayasan }}
+              <div class="text-[24px] font-black tracking-tight leading-none uppercase">
+                <span class="text-[#16468a]">{{ kopNamaPtParts.first }}</span>
+                <span v-if="kopNamaPtParts.rest" class="text-[#e85d04]"> {{ kopNamaPtParts.rest }}</span>
               </div>
-              <div class="text-2xl sm:text-[26px] font-black text-blue-900 tracking-tight leading-none my-0.5">
-                {{ appSetting.nama_pt || 'POLITEKNIK KRAKATAU' }}
+              <div class="text-[7.5px] font-semibold text-[#16468a] leading-tight mt-1 tracking-tight">
+                <template v-for="(prodiName, idx) in kopProdiList" :key="prodiName">
+                  <span>{{ prodiName }}</span>
+                  <span v-if="idx < kopProdiList.length - 1" class="text-[#e85d04] font-bold mx-1">|</span>
+                </template>
               </div>
-              <div class="text-[8.5px] font-bold text-blue-900 leading-tight mt-1 tracking-tight">
-                Teknik Listrik | Teknik Mesin | Bisnis Digital | Relasi Industri | Teknologi Rekayasa Elektrikal Mekanik | Teknologi Rekayasa Perangkat Lunak
-              </div>
-              <div class="text-[10px] font-bold text-blue-900 mt-1">
+              <div class="text-[10.5px] font-bold text-[#16468a] mt-0.5 leading-tight">
                 SK Mendiknas No. 15/D/O/1999
               </div>
-              <div class="text-[9.5px] text-blue-900 leading-tight mt-0.5">
+              <div class="text-[9.5px] text-slate-600 leading-tight mt-0.5">
                 {{ appSetting.alamat || 'Komplek Bonakarta Blok B07 Jl. S.A Tirtayasa No. 49, Kota Cilegon' }}
               </div>
             </div>
@@ -354,26 +355,26 @@
           <!-- ======================================================== -->
           <!-- 8. FOOTER KOP BAWAH (ORANGE & BLUE BAR WITH CONTACTS)    -->
           <!-- ======================================================== -->
-          <div class="border-t-4 border-slate-900 pt-2 font-sans">
-            <!-- Colored accent bar: 30% Orange, 70% Dark Blue -->
-            <div class="flex h-1.5 w-full rounded-full overflow-hidden mb-2">
-              <div class="w-1/3 bg-orange-500"></div>
-              <div class="w-2/3 bg-blue-900"></div>
+          <div class="pt-2 font-sans">
+            <!-- Colored accent bar: 38% Orange (thicker), 62% Dark Blue -->
+            <div class="flex items-end w-full mb-2.5">
+              <div class="w-[38%] h-[4px] bg-[#e85d04]"></div>
+              <div class="w-[62%] h-[2px] bg-[#16468a]"></div>
             </div>
 
-            <div class="flex items-center justify-between text-[10px] text-blue-950 font-medium">
+            <div class="flex items-center justify-between text-[9.5px] text-slate-600 font-medium">
               <!-- Left Contacts -->
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-1.5">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
                   <!-- Phone Icon -->
-                  <svg class="w-3.5 h-3.5 text-blue-800 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-3.5 h-3.5 text-[#16468a] shrink-0" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.24 1.01l-2.21 2.2z" />
                   </svg>
                   <span>{{ appSetting.telepon || '(0254) 388-630' }}</span>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-2">
                   <!-- Mail Icon -->
-                  <svg class="w-3.5 h-3.5 text-blue-800 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                  <svg class="w-3.5 h-3.5 text-[#16468a] shrink-0" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
                   </svg>
                   <span>{{ appSetting.email || 'politeknikkrakatau@gmail.com' }}</span>
@@ -381,14 +382,23 @@
               </div>
 
               <!-- Right Contacts -->
-              <div class="space-y-0.5 text-right">
-                <div class="flex items-center justify-end gap-1.5">
+              <div class="space-y-1 text-right">
+                <div class="flex items-center justify-end gap-2">
                   <span>{{ appSetting.website || 'www.polka.ac.id' }}</span>
                   <!-- Globe Icon -->
-                  <svg class="w-3.5 h-3.5 text-blue-800 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <svg class="w-3.5 h-3.5 text-[#16468a] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <circle cx="12" cy="12" r="10" />
                     <line x1="2" y1="12" x2="22" y2="12" />
                     <path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z" />
+                  </svg>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                  <span>{{ appSetting.instagram || '@politeknik.krakatau' }}</span>
+                  <!-- Instagram Icon -->
+                  <svg class="w-3.5 h-3.5 text-[#16468a] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" stroke-linecap="round" />
                   </svg>
                 </div>
               </div>
@@ -556,6 +566,24 @@ import { router, Link, usePage } from '@inertiajs/vue3';
 const page = usePage();
 const appSetting = computed(() => page.props.app_setting || {});
 
+const kopNamaPtParts = computed(() => {
+  const full = (appSetting.value.nama_pt || 'POLITEKNIK KRAKATAU').trim();
+  const [first, ...rest] = full.split(/\s+/);
+  return {
+    first: first || 'POLITEKNIK',
+    rest: rest.join(' '),
+  };
+});
+
+const kopProdiList = [
+  'Teknik Listrik',
+  'Teknik Mesin',
+  'Bisnis Digital',
+  'Relasi Industri',
+  'Rekayasa Elektrikal Mekanik',
+  'Rekayasa Perangkat Lunak',
+];
+
 const props = defineProps({
   dosen: {
     type: Object,
@@ -625,6 +653,8 @@ const triggerPrint = () => {
   body {
     background: white !important;
     color: black !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 </style>
