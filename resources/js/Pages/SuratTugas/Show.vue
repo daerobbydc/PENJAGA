@@ -264,18 +264,14 @@
                   <td class="border border-black py-1 px-2 text-center font-sans font-medium">{{ a.prodi_kode }}</td>
                   <td class="border border-black py-1 px-1.5 text-center font-mono">{{ a.semester }}</td>
                 </tr>
-
-                <!-- Additional 2 Blank Rows Matching Official Image Format -->
-                <tr v-for="n in blankRowCount" :key="'blank-' + n" class="h-4.5">
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                  <td class="border border-black py-1">&nbsp;</td>
-                </tr>
               </tbody>
+              <tfoot v-if="assignments.length > 0">
+                <tr class="font-bold text-black">
+                  <td colspan="2" class="border border-black py-1 px-2 text-center">Total SKS</td>
+                  <td class="border border-black py-1 px-1.5 text-center font-mono">{{ summary.total_sks }}</td>
+                  <td colspan="4" class="border border-black py-1 px-2">&nbsp;</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
 
