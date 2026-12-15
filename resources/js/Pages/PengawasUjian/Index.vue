@@ -102,7 +102,7 @@
       </div>
 
       <!-- KPI Summary Row -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Sesi MK ({{ jenisUjian }})</div>
           <div class="text-2xl font-black text-slate-900 dark:text-white mt-1 font-mono">{{ sessions.length }}</div>
@@ -118,6 +118,13 @@
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Belum Dicatat</div>
           <div class="text-2xl font-black text-red-600 dark:text-red-400 mt-1 font-mono">{{ sessions.length - recordedCount }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-blue-200 dark:border-blue-800/60 p-4 shadow-xs col-span-2 md:col-span-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Total Peserta Hadir</div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-2xl font-black text-blue-700 dark:text-blue-300 font-mono">{{ totalPesertaHadir }}</span>
+            <span class="text-[11px] text-slate-400">mhs ({{ pesertaRecordedCount }} sesi)</span>
+          </div>
         </div>
       </div>
 
@@ -183,6 +190,7 @@
                   <th class="py-3 px-4">Mata Kuliah &amp; Kelas</th>
                   <th class="py-3 px-4">Dosen Pengampu (Jadwal)</th>
                   <th class="py-3 px-4">Pengawas Aktual ({{ jenisUjian }})</th>
+                  <th class="py-3 px-4 text-center whitespace-nowrap">Peserta Hadir</th>
                   <th class="py-3 px-4 text-right w-56">Aksi Pencatatan</th>
                 </tr>
               </thead>
@@ -267,6 +275,22 @@
                     </span>
                   </td>
 
+                  <td class="py-3 px-4 text-center whitespace-nowrap">
+                    <span
+                      v-if="s.is_recorded && s.record && s.record.jumlah_peserta !== null && s.record.jumlah_peserta !== undefined"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                    >
+                      {{ s.record.jumlah_peserta }} mhs
+                    </span>
+                    <span
+                      v-else-if="s.is_recorded"
+                      class="text-[11px] text-slate-400 italic"
+                    >
+                      Belum diisi
+                    </span>
+                    <span v-else class="text-slate-300 dark:text-slate-600">—</span>
+                  </td>
+
                   <td class="py-3 px-4 text-right whitespace-nowrap">
                     <div class="inline-flex items-center gap-1.5">
                       <button
@@ -295,7 +319,7 @@
                 </tr>
 
                 <tr v-if="filteredSessions.length === 0">
-                  <td colspan="5" class="py-12 text-center text-slate-400 text-xs">
+                  <td colspan="6" class="py-12 text-center text-slate-400 text-xs">
                     Tidak ada sesi mata kuliah yang sesuai filter.
                   </td>
                 </tr>
@@ -343,6 +367,7 @@
                   <th class="py-3 px-4 text-center">Sesi Utama</th>
                   <th class="py-3 px-4 text-center">Sesi Pengganti</th>
                   <th class="py-3 px-4 text-center">Total Sesi Dibayar</th>
+                  <th class="py-3 px-4 text-center">Peserta Hadir</th>
                   <th class="py-3 px-4 text-right">Total Honor</th>
                   <th class="py-3 px-4 text-center w-24">Rincian</th>
                 </tr>
@@ -376,6 +401,15 @@
                         {{ r.total_hadir }} sesi
                       </span>
                     </td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">
+                      <span
+                        v-if="r.peserta_tercatat > 0"
+                        class="px-2.5 py-0.5 rounded-full font-mono font-bold text-[11px] bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      >
+                        {{ r.total_peserta }} mhs
+                      </span>
+                      <span v-else class="text-slate-400">—</span>
+                    </td>
                     <td class="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
                       {{ formatRupiah(r.total_hadir * (tarifPerSesi || 0)) }}
                     </td>
@@ -392,7 +426,7 @@
 
                   <!-- Expanded Details -->
                   <tr v-if="expandedKeys.includes(r.key)">
-                    <td colspan="7" class="bg-slate-50/70 dark:bg-slate-950/50 px-6 py-3">
+                    <td colspan="8" class="bg-slate-50/70 dark:bg-slate-950/50 px-6 py-3">
                       <div class="space-y-1.5">
                         <div
                           v-for="(item, iIdx) in r.items"
@@ -426,10 +460,18 @@
                             </div>
                           </div>
 
-                          <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
-                            <span>{{ item.tanggal_ujian || item.hari_nama }}</span> ·
-                            <span>{{ item.jam_mulai }}–{{ item.jam_selesai }}</span> ·
-                            <span class="font-bold text-slate-700 dark:text-slate-200">{{ item.ruangan }}</span>
+                          <div class="text-right font-mono text-[10px] text-slate-500 dark:text-slate-400 shrink-0 flex items-center gap-2">
+                            <span
+                              v-if="item.jumlah_peserta !== null && item.jumlah_peserta !== undefined"
+                              class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                            >
+                              {{ item.jumlah_peserta }} mhs
+                            </span>
+                            <span>
+                              <span>{{ item.tanggal_ujian || item.hari_nama }}</span> ·
+                              <span>{{ item.jam_mulai }}–{{ item.jam_selesai }}</span> ·
+                              <span class="font-bold text-slate-700 dark:text-slate-200">{{ item.ruangan }}</span>
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -438,7 +480,7 @@
                 </template>
 
                 <tr v-if="rekap.length === 0">
-                  <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
+                  <td colspan="8" class="py-12 text-center text-slate-400 text-xs">
                     Belum ada pengawas yang dicatat pada {{ jenisUjian }}. Silakan isi pada tab <strong>Form Pencatatan per MK</strong>.
                   </td>
                 </tr>
@@ -487,14 +529,34 @@
             </button>
           </div>
 
-          <!-- Tanggal Ujian -->
-          <div>
-            <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Tanggal Ujian (Opsional)</label>
-            <input
-              v-model="form.tanggal_ujian"
-              type="date"
-              class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
-            />
+          <!-- Tanggal Ujian & Jumlah Peserta -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Tanggal Ujian (Opsional)</label>
+              <input
+                v-model="form.tanggal_ujian"
+                type="date"
+                class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Jumlah Peserta Hadir</label>
+              <input
+                v-model="form.jumlah_peserta"
+                type="number"
+                min="0"
+                max="5000"
+                placeholder="Contoh: 25"
+                class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
+              />
+              <p v-if="activeSession.kapasitas > 0" class="text-[10px] text-slate-400 mt-1">
+                Kapasitas / terdaftar: {{ activeSession.kapasitas }} mhs
+              </p>
+              <div v-if="form.errors.jumlah_peserta" class="text-[11px] text-red-600 font-semibold mt-1">
+                {{ form.errors.jumlah_peserta }}
+              </div>
+            </div>
           </div>
 
           <!-- PENGAWAS 1 -->
@@ -706,6 +768,11 @@ watch(tarifPerSesi, (val) => {
 
 const recordedCount = computed(() => props.sessions.filter(s => s.is_recorded).length);
 const substituteCount = computed(() => props.sessions.filter(s => s.is_recorded && (s.record?.pengawas_1_status === 'pengganti' || s.record?.pengawas_2_status === 'pengganti')).length);
+const pesertaRecordedCount = computed(() => props.sessions.filter(s => s.is_recorded && s.record?.jumlah_peserta !== null && s.record?.jumlah_peserta !== undefined).length);
+const totalPesertaHadir = computed(() => props.sessions.reduce((acc, s) => {
+  const val = s.record?.jumlah_peserta;
+  return acc + (val !== null && val !== undefined ? Number(val) : 0);
+}, 0));
 const totalHonorAll = computed(() => props.rekap.reduce((acc, r) => acc + (r.total_hadir * (tarifPerSesi.value || 0)), 0));
 
 const filteredSessions = computed(() => {
@@ -746,6 +813,7 @@ const form = useForm({
   jadwal_id: null,
   jenis_ujian: props.jenisUjian,
   tanggal_ujian: '',
+  jumlah_peserta: '',
   pengawas_1_dosen_id: null,
   pengawas_1_nama: '',
   pengawas_1_status: 'hadir',
@@ -770,6 +838,7 @@ const openModal = (s) => {
 
   if (s.is_recorded && s.record) {
     form.tanggal_ujian = s.record.tanggal_ujian || '';
+    form.jumlah_peserta = s.record.jumlah_peserta ?? '';
     form.pengawas_1_dosen_id = s.record.pengawas_1_dosen_id;
     form.pengawas_1_nama = s.record.pengawas_1_dosen_id ? '' : (s.record.pengawas_1_nama || '');
     form.pengawas_1_status = s.record.pengawas_1_status || 'hadir';
@@ -785,6 +854,7 @@ const openModal = (s) => {
     form.catatan = s.record.catatan || '';
   } else {
     form.tanggal_ujian = '';
+    form.jumlah_peserta = '';
     form.pengawas_1_dosen_id = s.dosen_pengampu_id || null;
     form.pengawas_1_nama = s.dosen_pengampu_id ? '' : (s.dosen_pengampu !== '-' ? s.dosen_pengampu : '');
     form.pengawas_1_status = 'hadir';

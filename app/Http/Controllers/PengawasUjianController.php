@@ -9,12 +9,22 @@ use App\Models\PeriodeAkademik;
 use App\Models\Prodi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PengawasUjianController extends Controller
 {
+    private const DAY_NAMES = [
+        1 => 'Senin',
+        2 => 'Selasa',
+        3 => 'Rabu',
+        4 => 'Kamis',
+        5 => "Jum'at",
+        6 => 'Sabtu',
+    ];
+
     /**
      * Public standalone form for invigilators to self-report exam attendance (no login required).
      */
@@ -40,16 +50,7 @@ class PengawasUjianController extends Controller
             ->get()
             ->keyBy('jadwal_id');
 
-        $dayNames = [
-            1 => 'Senin',
-            2 => 'Selasa',
-            3 => 'Rabu',
-            4 => 'Kamis',
-            5 => "Jum'at",
-            6 => 'Sabtu',
-        ];
-
-        $sessions = $jadwals->map(function (Jadwal $j) use ($records, $dayNames) {
+        $sessions = $jadwals->map(function (Jadwal $j) use ($records) {
             $rec = $records->get($j->id);
 
             return [
@@ -61,16 +62,20 @@ class PengawasUjianController extends Controller
                 'nama_kelas' => trim((string) ($j->nama_kelas ?: '-')),
                 'semester' => (int) ($j->mataKuliah?->semester ?? 1),
                 'hari' => (int) $j->hari,
-                'hari_nama' => $dayNames[(int) $j->hari] ?? '-',
+                'hari_nama' => self::DAY_NAMES[(int) $j->hari] ?? '-',
                 'jam_mulai' => $j->jam_mulai ? substr($j->jam_mulai, 0, 5) : '-',
                 'jam_selesai' => $j->jam_selesai ? substr($j->jam_selesai, 0, 5) : '-',
                 'ruangan' => $j->ruangan?->nama ?: ($j->raw_ruang ?: '-'),
                 'dosen_pengampu_id' => $j->dosen_id,
                 'dosen_pengampu' => $j->dosen?->nama ?: ($j->raw_dosen ?: '-'),
+                'kapasitas' => (int) ($j->kapasitas ?? 0),
                 'is_joint_class' => (bool) $j->is_joint_class,
                 'joint_class_info' => $j->joint_class_info ?? [],
                 'is_recorded' => $rec !== null,
                 'recorded_p1' => $rec ? ($rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama) : null,
+                'recorded_jumlah_peserta' => $rec?->jumlah_peserta,
+                'recorded_tanggal_ujian' => $rec?->tanggal_ujian?->format('Y-m-d'),
+                'recorded_catatan' => $rec?->catatan,
             ];
         })->values();
 
@@ -90,57 +95,13 @@ class PengawasUjianController extends Controller
      */
     public function publicStore(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'jadwal_id' => 'required|exists:jadwals,id',
-            'jenis_ujian' => 'required|in:UTS,UAS',
-            'tanggal_ujian' => 'nullable|date',
-            'pengawas_1_dosen_id' => 'nullable|exists:dosens,id',
-            'pengawas_1_nama' => 'nullable|string|max:255',
-            'pengawas_1_status' => 'required|in:hadir,pengganti',
-            'pengawas_2_dosen_id' => 'nullable|exists:dosens,id',
-            'pengawas_2_nama' => 'nullable|string|max:255',
-            'pengawas_2_status' => 'nullable|in:hadir,pengganti',
-            'catatan' => 'nullable|string|max:1000',
-        ]);
+        $record = $this->savePengawasRecord($request, requireJumlahPeserta: true, defaultTanggalToday: true);
 
-        $p1Nama = trim((string) ($validated['pengawas_1_nama'] ?? ''));
-        if (! empty($validated['pengawas_1_dosen_id'])) {
-            $p1Nama = Dosen::find($validated['pengawas_1_dosen_id'])?->nama ?? $p1Nama;
-        }
+        $pesertaText = $record->jumlah_peserta !== null
+            ? " ({$record->jumlah_peserta} peserta hadir)"
+            : '';
 
-        if ($p1Nama === '') {
-            return back()->withErrors([
-                'pengawas_1_nama' => 'Nama Pengawas 1 wajib dipilih atau diisi.',
-            ]);
-        }
-
-        $p2Nama = trim((string) ($validated['pengawas_2_nama'] ?? ''));
-        if (! empty($validated['pengawas_2_dosen_id'])) {
-            $p2Nama = Dosen::find($validated['pengawas_2_dosen_id'])?->nama ?? $p2Nama;
-        }
-
-        $periode = PeriodeAkademik::active()->first();
-
-        PengawasUjian::updateOrCreate(
-            [
-                'jadwal_id' => $validated['jadwal_id'],
-                'jenis_ujian' => $validated['jenis_ujian'],
-            ],
-            [
-                'periode_id' => $periode?->id,
-                'tanggal_ujian' => $validated['tanggal_ujian'] ?? date('Y-m-d'),
-                'pengawas_1_dosen_id' => $validated['pengawas_1_dosen_id'] ?? null,
-                'pengawas_1_nama' => $p1Nama,
-                'pengawas_1_status' => $validated['pengawas_1_status'],
-                'pengawas_2_dosen_id' => $p2Nama !== '' ? ($validated['pengawas_2_dosen_id'] ?? null) : null,
-                'pengawas_2_nama' => $p2Nama !== '' ? $p2Nama : null,
-                'pengawas_2_status' => $p2Nama !== '' ? ($validated['pengawas_2_status'] ?? 'hadir') : 'hadir',
-                'catatan' => $validated['catatan'] ?? null,
-                'recorded_by' => $request->user()?->id,
-            ]
-        );
-
-        return back()->with('success', "Terima kasih, kehadiran mengawas ({$p1Nama}) berhasil dicatat!");
+        return back()->with('success', "Terima kasih, kehadiran mengawas ({$record->pengawas_1_nama}){$pesertaText} berhasil dicatat!");
     }
 
     /**
@@ -181,16 +142,7 @@ class PengawasUjianController extends Controller
             ->get()
             ->keyBy('jadwal_id');
 
-        $dayNames = [
-            1 => 'Senin',
-            2 => 'Selasa',
-            3 => 'Rabu',
-            4 => 'Kamis',
-            5 => "Jum'at",
-            6 => 'Sabtu',
-        ];
-
-        $sessions = $jadwals->map(function (Jadwal $j) use ($records, $dayNames) {
+        $sessions = $jadwals->map(function (Jadwal $j) use ($records) {
             $rec = $records->get($j->id);
             $dosenPengampu = $j->dosen?->nama ?: ($j->raw_dosen ?: '-');
 
@@ -204,18 +156,20 @@ class PengawasUjianController extends Controller
                 'semester' => (int) ($j->mataKuliah?->semester ?? 1),
                 'nama_kelas' => trim((string) ($j->nama_kelas ?: '-')),
                 'hari' => (int) $j->hari,
-                'hari_nama' => $dayNames[(int) $j->hari] ?? '-',
+                'hari_nama' => self::DAY_NAMES[(int) $j->hari] ?? '-',
                 'jam_mulai' => $j->jam_mulai ? substr($j->jam_mulai, 0, 5) : '-',
                 'jam_selesai' => $j->jam_selesai ? substr($j->jam_selesai, 0, 5) : '-',
                 'ruangan' => $j->ruangan?->nama ?: ($j->raw_ruang ?: '-'),
                 'dosen_pengampu_id' => $j->dosen_id,
                 'dosen_pengampu' => $dosenPengampu,
+                'kapasitas' => (int) ($j->kapasitas ?? 0),
                 'is_joint_class' => (bool) $j->is_joint_class,
                 'joint_class_info' => $j->joint_class_info ?? [],
                 'is_recorded' => $rec !== null,
                 'record' => $rec ? [
                     'id' => $rec->id,
                     'tanggal_ujian' => $rec->tanggal_ujian?->format('Y-m-d'),
+                    'jumlah_peserta' => $rec->jumlah_peserta,
                     'pengawas_1_dosen_id' => $rec->pengawas_1_dosen_id,
                     'pengawas_1_nama' => $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama,
                     'pengawas_1_status' => $rec->pengawas_1_status,
@@ -237,8 +191,9 @@ class PengawasUjianController extends Controller
             string $posisi,
             array $sessionData,
             ?string $tanggalUjian,
+            ?int $jumlahPeserta,
             ?string $catatan
-        ) use (&$rekapMap, &$countedJointSlots) {
+        ) use (&$rekapMap, &$countedJointSlots): void {
             $cleanName = trim((string) $nama);
             if ($cleanName === '') {
                 return;
@@ -255,6 +210,8 @@ class PengawasUjianController extends Controller
                     'total_hadir' => 0,
                     'sesi_utama' => 0,
                     'sesi_pengganti' => 0,
+                    'total_peserta' => 0,
+                    'peserta_tercatat' => 0,
                     'items' => [],
                 ];
             }
@@ -270,6 +227,12 @@ class PengawasUjianController extends Controller
                     if (! str_contains($existingKelas, $sessionData['nama_kelas'])) {
                         $rekapMap[$key]['items'][$existingIdx]['nama_kelas'] = $existingKelas.' + '.$extraKelas;
                     }
+                    if ($jumlahPeserta !== null) {
+                        $rekapMap[$key]['total_peserta'] += $jumlahPeserta;
+                        $rekapMap[$key]['peserta_tercatat']++;
+                        $existingPeserta = $rekapMap[$key]['items'][$existingIdx]['jumlah_peserta'];
+                        $rekapMap[$key]['items'][$existingIdx]['jumlah_peserta'] = ($existingPeserta ?? 0) + $jumlahPeserta;
+                    }
 
                     return;
                 }
@@ -283,6 +246,11 @@ class PengawasUjianController extends Controller
                 $rekapMap[$key]['sesi_utama']++;
             }
 
+            if ($jumlahPeserta !== null) {
+                $rekapMap[$key]['total_peserta'] += $jumlahPeserta;
+                $rekapMap[$key]['peserta_tercatat']++;
+            }
+
             $rekapMap[$key]['items'][] = [
                 'jadwal_id' => $sessionData['jadwal_id'],
                 'mata_kuliah' => $sessionData['mata_kuliah'],
@@ -290,6 +258,7 @@ class PengawasUjianController extends Controller
                 'prodi_kode' => $sessionData['prodi_kode'],
                 'hari_nama' => $sessionData['hari_nama'],
                 'tanggal_ujian' => $tanggalUjian,
+                'jumlah_peserta' => $jumlahPeserta,
                 'jam_mulai' => $sessionData['jam_mulai'],
                 'jam_selesai' => $sessionData['jam_selesai'],
                 'ruangan' => $sessionData['ruangan'],
@@ -313,6 +282,7 @@ class PengawasUjianController extends Controller
                 'Pengawas 1',
                 $s,
                 $r['tanggal_ujian'],
+                $r['jumlah_peserta'],
                 $r['catatan']
             );
             if ($r['pengawas_2_nama']) {
@@ -323,6 +293,7 @@ class PengawasUjianController extends Controller
                     'Pengawas 2',
                     $s,
                     $r['tanggal_ujian'],
+                    $r['jumlah_peserta'],
                     $r['catatan']
                 );
             }
@@ -359,55 +330,7 @@ class PengawasUjianController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'jadwal_id' => 'required|exists:jadwals,id',
-            'jenis_ujian' => 'required|in:UTS,UAS',
-            'tanggal_ujian' => 'nullable|date',
-            'pengawas_1_dosen_id' => 'nullable|exists:dosens,id',
-            'pengawas_1_nama' => 'nullable|string|max:255',
-            'pengawas_1_status' => 'required|in:hadir,pengganti',
-            'pengawas_2_dosen_id' => 'nullable|exists:dosens,id',
-            'pengawas_2_nama' => 'nullable|string|max:255',
-            'pengawas_2_status' => 'nullable|in:hadir,pengganti',
-            'catatan' => 'nullable|string|max:1000',
-        ]);
-
-        $p1Nama = trim((string) ($validated['pengawas_1_nama'] ?? ''));
-        if (! empty($validated['pengawas_1_dosen_id'])) {
-            $p1Nama = Dosen::find($validated['pengawas_1_dosen_id'])?->nama ?? $p1Nama;
-        }
-
-        if ($p1Nama === '') {
-            return back()->withErrors([
-                'pengawas_1_nama' => 'Nama Pengawas 1 wajib dipilih atau diisi.',
-            ]);
-        }
-
-        $p2Nama = trim((string) ($validated['pengawas_2_nama'] ?? ''));
-        if (! empty($validated['pengawas_2_dosen_id'])) {
-            $p2Nama = Dosen::find($validated['pengawas_2_dosen_id'])?->nama ?? $p2Nama;
-        }
-
-        $periode = PeriodeAkademik::active()->first();
-
-        PengawasUjian::updateOrCreate(
-            [
-                'jadwal_id' => $validated['jadwal_id'],
-                'jenis_ujian' => $validated['jenis_ujian'],
-            ],
-            [
-                'periode_id' => $periode?->id,
-                'tanggal_ujian' => $validated['tanggal_ujian'] ?? null,
-                'pengawas_1_dosen_id' => $validated['pengawas_1_dosen_id'] ?? null,
-                'pengawas_1_nama' => $p1Nama,
-                'pengawas_1_status' => $validated['pengawas_1_status'],
-                'pengawas_2_dosen_id' => $p2Nama !== '' ? ($validated['pengawas_2_dosen_id'] ?? null) : null,
-                'pengawas_2_nama' => $p2Nama !== '' ? $p2Nama : null,
-                'pengawas_2_status' => $p2Nama !== '' ? ($validated['pengawas_2_status'] ?? 'hadir') : 'hadir',
-                'catatan' => $validated['catatan'] ?? null,
-                'recorded_by' => $request->user()?->id,
-            ]
-        );
+        $this->savePengawasRecord($request, requireJumlahPeserta: false, defaultTanggalToday: false);
 
         return back()->with('success', 'Pencatatan pengawas ujian berhasil disimpan.');
     }
@@ -454,22 +377,12 @@ class PengawasUjianController extends Controller
 
         $rekap = [];
         $countedJointSlots = [];
-        $pushRow = function (?int $dosenId, ?string $nama, string $status, string $posisi, $jadwal) use (&$rekap, &$countedJointSlots) {
+        $pushRow = function (?int $dosenId, ?string $nama, string $status, string $posisi, $jadwal, ?int $jumlahPeserta) use (&$rekap, &$countedJointSlots): void {
             $clean = trim((string) $nama);
             if ($clean === '') {
                 return;
             }
             $key = $dosenId ? 'd_'.$dosenId : 'e_'.mb_strtolower($clean);
-
-            if ($jadwal && $jadwal->is_joint_class) {
-                $ruang = mb_strtolower($jadwal->ruangan?->nama ?: ($jadwal->raw_ruang ?: '-'));
-                $jamMulai = $jadwal->jam_mulai ? substr($jadwal->jam_mulai, 0, 5) : '-';
-                $slotKey = $key.'|'.$jadwal->hari.'|'.$jamMulai.'|'.$ruang.'|'.$posisi;
-                if (isset($countedJointSlots[$slotKey])) {
-                    return;
-                }
-                $countedJointSlots[$slotKey] = true;
-            }
 
             if (! isset($rekap[$key])) {
                 $rekap[$key] = [
@@ -478,33 +391,63 @@ class PengawasUjianController extends Controller
                     'utama' => 0,
                     'pengganti' => 0,
                     'total' => 0,
+                    'total_peserta' => 0,
+                    'peserta_tercatat' => 0,
                 ];
             }
+
+            if ($jadwal && $jadwal->is_joint_class) {
+                $ruang = mb_strtolower($jadwal->ruangan?->nama ?: ($jadwal->raw_ruang ?: '-'));
+                $jamMulai = $jadwal->jam_mulai ? substr($jadwal->jam_mulai, 0, 5) : '-';
+                $slotKey = $key.'|'.$jadwal->hari.'|'.$jamMulai.'|'.$ruang.'|'.$posisi;
+                if (isset($countedJointSlots[$slotKey])) {
+                    if ($jumlahPeserta !== null) {
+                        $rekap[$key]['total_peserta'] += $jumlahPeserta;
+                        $rekap[$key]['peserta_tercatat']++;
+                    }
+
+                    return;
+                }
+                $countedJointSlots[$slotKey] = true;
+            }
+
             $rekap[$key]['total']++;
             if ($status === 'pengganti') {
                 $rekap[$key]['pengganti']++;
             } else {
                 $rekap[$key]['utama']++;
             }
+
+            if ($jumlahPeserta !== null) {
+                $rekap[$key]['total_peserta'] += $jumlahPeserta;
+                $rekap[$key]['peserta_tercatat']++;
+            }
         };
 
         foreach ($records as $rec) {
-            $pushRow($rec->pengawas_1_dosen_id, $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama, $rec->pengawas_1_status, 'P1', $rec->jadwal);
+            $pushRow($rec->pengawas_1_dosen_id, $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama, $rec->pengawas_1_status, 'P1', $rec->jadwal, $rec->jumlah_peserta);
             if ($rec->pengawas_2_nama || $rec->pengawas_2_dosen_id) {
-                $pushRow($rec->pengawas_2_dosen_id, $rec->pengawas2Dosen?->nama ?: $rec->pengawas_2_nama, $rec->pengawas_2_status, 'P2', $rec->jadwal);
+                $pushRow($rec->pengawas_2_dosen_id, $rec->pengawas2Dosen?->nama ?: $rec->pengawas_2_nama, $rec->pengawas_2_status, 'P2', $rec->jadwal, $rec->jumlah_peserta);
             }
         }
 
         $rows = collect(array_values($rekap))->sortByDesc('total')->values();
+        $sortedRecords = $records->sortBy(function (PengawasUjian $rec): string {
+            $hari = str_pad((string) ($rec->jadwal?->hari ?? 99), 2, '0', STR_PAD_LEFT);
+            $jam = $rec->jadwal?->jam_mulai ? substr($rec->jadwal->jam_mulai, 0, 5) : '99:99';
+
+            return $hari.'|'.$jam.'|'.($rec->jadwal?->prodi_id ?? 0);
+        })->values();
+
         $filename = "rekap-pengawas-{$jenisUjian}-".date('Ymd-His').'.csv';
 
-        return response()->streamDownload(function () use ($rows, $tarif, $jenisUjian) {
+        return response()->streamDownload(function () use ($rows, $sortedRecords, $tarif, $jenisUjian): void {
             $handle = fopen('php://output', 'w');
             // UTF-8 BOM for Excel compatibility
             fwrite($handle, "\xEF\xBB\xBF");
 
             fputcsv($handle, ["REKAP KEHADIRAN PENGAWAS {$jenisUjian}"]);
-            fputcsv($handle, ['No', 'Nama Pengawas', 'Kategori', 'Sesi Utama', 'Sesi Pengganti', 'Total Sesi Dibayar', 'Tarif/Sesi (Rp)', 'Total Honor (Rp)']);
+            fputcsv($handle, ['No', 'Nama Pengawas', 'Kategori', 'Sesi Utama', 'Sesi Pengganti', 'Total Sesi Dibayar', 'Total Peserta Hadir', 'Tarif/Sesi (Rp)', 'Total Honor (Rp)']);
 
             foreach ($rows as $idx => $r) {
                 fputcsv($handle, [
@@ -514,8 +457,38 @@ class PengawasUjianController extends Controller
                     $r['utama'],
                     $r['pengganti'],
                     $r['total'],
+                    $r['peserta_tercatat'] > 0 ? $r['total_peserta'] : '-',
                     $tarif,
                     $r['total'] * $tarif,
+                ]);
+            }
+
+            fputcsv($handle, []);
+            fputcsv($handle, ["REKAP SESI UJIAN & PESERTA HADIR {$jenisUjian}"]);
+            fputcsv($handle, ['No', 'Hari', 'Tanggal Ujian', 'Jam', 'Ruangan', 'Prodi', 'Kelas', 'Mata Kuliah', 'Pengawas 1', 'Status P1', 'Pengawas 2', 'Status P2', 'Jumlah Peserta Hadir', 'Catatan']);
+
+            foreach ($sortedRecords as $idx => $rec) {
+                $j = $rec->jadwal;
+                $jamMulai = $j?->jam_mulai ? substr($j->jam_mulai, 0, 5) : '-';
+                $jamSelesai = $j?->jam_selesai ? substr($j->jam_selesai, 0, 5) : '-';
+                $p1 = $rec->pengawas1Dosen?->nama ?: $rec->pengawas_1_nama;
+                $p2 = $rec->pengawas2Dosen?->nama ?: ($rec->pengawas_2_nama ?: '-');
+
+                fputcsv($handle, [
+                    $idx + 1,
+                    self::DAY_NAMES[(int) ($j?->hari ?? 0)] ?? '-',
+                    $rec->tanggal_ujian?->format('Y-m-d') ?? '-',
+                    "{$jamMulai}-{$jamSelesai}",
+                    $j?->ruangan?->nama ?: ($j?->raw_ruang ?: '-'),
+                    $j?->prodi?->kode ?? '-',
+                    trim((string) ($j?->nama_kelas ?: '-')),
+                    $j?->mataKuliah?->nama_mk ?: ($j?->raw_mk ?: '-'),
+                    $p1,
+                    $rec->pengawas_1_status === 'pengganti' ? 'Pengganti' : 'Hadir',
+                    $p2,
+                    $p2 !== '-' ? ($rec->pengawas_2_status === 'pengganti' ? 'Pengganti' : 'Hadir') : '-',
+                    $rec->jumlah_peserta !== null ? $rec->jumlah_peserta : '-',
+                    $rec->catatan ?? '-',
                 ]);
             }
 
@@ -523,5 +496,75 @@ class PengawasUjianController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * Validate and persist a PengawasUjian record for both public and admin forms.
+     */
+    private function savePengawasRecord(Request $request, bool $requireJumlahPeserta, bool $defaultTanggalToday): PengawasUjian
+    {
+        $validated = $request->validate([
+            'jadwal_id' => 'required|exists:jadwals,id',
+            'jenis_ujian' => 'required|in:UTS,UAS',
+            'tanggal_ujian' => 'nullable|date',
+            'jumlah_peserta' => ($requireJumlahPeserta ? 'required' : 'nullable').'|integer|min:0|max:5000',
+            'pengawas_1_dosen_id' => 'nullable|exists:dosens,id',
+            'pengawas_1_nama' => 'nullable|string|max:255',
+            'pengawas_1_status' => 'required|in:hadir,pengganti',
+            'pengawas_2_dosen_id' => 'nullable|exists:dosens,id',
+            'pengawas_2_nama' => 'nullable|string|max:255',
+            'pengawas_2_status' => 'nullable|in:hadir,pengganti',
+            'catatan' => 'nullable|string|max:1000',
+        ], [
+            'jumlah_peserta.required' => 'Jumlah peserta/mahasiswa yang hadir wajib diisi.',
+            'jumlah_peserta.integer' => 'Jumlah peserta harus berupa angka bulat.',
+            'jumlah_peserta.min' => 'Jumlah peserta tidak boleh kurang dari 0.',
+            'jumlah_peserta.max' => 'Jumlah peserta maksimal 5000.',
+        ]);
+
+        $p1Nama = trim((string) ($validated['pengawas_1_nama'] ?? ''));
+        if (! empty($validated['pengawas_1_dosen_id'])) {
+            $p1Nama = Dosen::find($validated['pengawas_1_dosen_id'])?->nama ?? $p1Nama;
+        }
+
+        if ($p1Nama === '') {
+            throw ValidationException::withMessages([
+                'pengawas_1_nama' => 'Nama Pengawas 1 wajib dipilih atau diisi.',
+            ]);
+        }
+
+        $p2Nama = trim((string) ($validated['pengawas_2_nama'] ?? ''));
+        if (! empty($validated['pengawas_2_dosen_id'])) {
+            $p2Nama = Dosen::find($validated['pengawas_2_dosen_id'])?->nama ?? $p2Nama;
+        }
+
+        $periode = PeriodeAkademik::active()->first();
+
+        $attributes = [
+            'periode_id' => $periode?->id,
+            'tanggal_ujian' => $validated['tanggal_ujian'] ?? ($defaultTanggalToday ? date('Y-m-d') : null),
+            'pengawas_1_dosen_id' => $validated['pengawas_1_dosen_id'] ?? null,
+            'pengawas_1_nama' => $p1Nama,
+            'pengawas_1_status' => $validated['pengawas_1_status'],
+            'pengawas_2_dosen_id' => $p2Nama !== '' ? ($validated['pengawas_2_dosen_id'] ?? null) : null,
+            'pengawas_2_nama' => $p2Nama !== '' ? $p2Nama : null,
+            'pengawas_2_status' => $p2Nama !== '' ? ($validated['pengawas_2_status'] ?? 'hadir') : 'hadir',
+            'catatan' => $validated['catatan'] ?? null,
+            'recorded_by' => $request->user()?->id,
+        ];
+
+        if ($request->exists('jumlah_peserta')) {
+            $attributes['jumlah_peserta'] = $validated['jumlah_peserta'] !== null
+                ? (int) $validated['jumlah_peserta']
+                : null;
+        }
+
+        return PengawasUjian::updateOrCreate(
+            [
+                'jadwal_id' => $validated['jadwal_id'],
+                'jenis_ujian' => $validated['jenis_ujian'],
+            ],
+            $attributes
+        );
     }
 }

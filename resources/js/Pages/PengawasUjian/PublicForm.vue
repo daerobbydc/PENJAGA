@@ -255,26 +255,49 @@
                 Jadwal: {{ selectedSession.hari_nama }}, {{ selectedSession.jam_mulai }}–{{ selectedSession.jam_selesai }} · Ruang {{ selectedSession.ruangan }}
               </div>
               <div v-if="selectedSession.is_recorded" class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold pt-1">
-                ⚠ Sesi ini sebelumnya sudah dicatat oleh: {{ selectedSession.recorded_p1 }} (mengirim ulang akan memperbarui data).
+                ⚠ Sesi ini sebelumnya sudah dicatat oleh: {{ selectedSession.recorded_p1 }}<template v-if="selectedSession.recorded_jumlah_peserta !== null && selectedSession.recorded_jumlah_peserta !== undefined"> ({{ selectedSession.recorded_jumlah_peserta }} peserta hadir)</template> (mengirim ulang akan memperbarui data).
               </div>
             </div>
           </div>
 
           <hr class="border-slate-100 dark:border-slate-800" />
 
-          <!-- Step 2: Tanggal & Identitas Pengawas -->
+          <!-- Step 2: Tanggal, Jumlah Peserta & Identitas Pengawas -->
           <div class="space-y-4">
             <span class="block text-[11px] font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">
-              2. Data Pengawas yang Bertugas
+              2. Data Pelaksanaan &amp; Pengawas
             </span>
 
-            <div>
-              <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Tanggal Ujian</label>
-              <input
-                v-model="form.tanggal_ujian"
-                type="date"
-                class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
-              />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">Tanggal Ujian</label>
+                <input
+                  v-model="form.tanggal_ujian"
+                  type="date"
+                  class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="block font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  Jumlah Peserta / Mahasiswa Hadir <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="form.jumlah_peserta"
+                  type="number"
+                  min="0"
+                  max="5000"
+                  required
+                  placeholder="Contoh: 25"
+                  class="w-full px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600 outline-none"
+                />
+                <p v-if="selectedSession && selectedSession.kapasitas > 0" class="text-[10px] text-slate-400 mt-1">
+                  Kapasitas / terdaftar kelas: {{ selectedSession.kapasitas }} mahasiswa
+                </p>
+                <div v-if="form.errors.jumlah_peserta" class="text-[11px] text-red-600 font-semibold mt-1">
+                  {{ form.errors.jumlah_peserta }}
+                </div>
+              </div>
             </div>
 
             <!-- Pengawas 1 -->
@@ -480,6 +503,7 @@ const form = useForm({
   jadwal_id: null,
   jenis_ujian: props.jenisUjian,
   tanggal_ujian: todayStr,
+  jumlah_peserta: '',
   pengawas_1_dosen_id: null,
   pengawas_1_nama: '',
   pengawas_1_status: 'hadir',
@@ -554,12 +578,17 @@ const selectMk = (s) => {
   mkSearch.value = `${s.mata_kuliah} (${s.prodi_kode} · ${s.nama_kelas})`;
   mkDropdownOpen.value = false;
   mkHighlighted.value = -1;
+  form.jumlah_peserta = s.recorded_jumlah_peserta ?? '';
+  form.tanggal_ujian = s.recorded_tanggal_ujian || todayStr;
+  form.catatan = s.recorded_catatan || '';
   applyScheduledPengawas(s);
 };
 
 const clearMkSelection = () => {
   form.jadwal_id = null;
   mkSearch.value = '';
+  form.jumlah_peserta = '';
+  form.catatan = '';
   form.pengawas_1_dosen_id = null;
   form.pengawas_1_nama = '';
   form.pengawas_1_status = 'hadir';
@@ -611,6 +640,7 @@ const submitForm = () => {
     onSuccess: () => {
       form.jadwal_id = null;
       mkSearch.value = '';
+      form.jumlah_peserta = '';
       form.catatan = '';
     },
   });

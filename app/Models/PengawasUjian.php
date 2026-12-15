@@ -12,6 +12,7 @@ class PengawasUjian extends Model
         'jadwal_id',
         'jenis_ujian',
         'tanggal_ujian',
+        'jumlah_peserta',
         'pengawas_1_dosen_id',
         'pengawas_1_nama',
         'pengawas_1_status',
@@ -24,6 +25,7 @@ class PengawasUjian extends Model
 
     protected $casts = [
         'tanggal_ujian' => 'date:Y-m-d',
+        'jumlah_peserta' => 'integer',
     ];
 
     public function periode(): BelongsTo
